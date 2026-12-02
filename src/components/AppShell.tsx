@@ -6,6 +6,7 @@ import { Suspense, useEffect } from "react";
 import { syncPush } from "@/lib/push";
 import { DiaryIcon, HomeIcon, Logo, MedIcon, UserIcon } from "./Art";
 import { AppDataProvider, useApp } from "./AppData";
+import { ConfirmProvider } from "./Confirm";
 import { ConsentGate } from "./Consent";
 import { Welcome } from "./Welcome";
 
@@ -117,7 +118,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppDataProvider>
-      <Frame>{children}</Frame>
+      <ConfirmProvider>
+        <Frame>{children}</Frame>
+      </ConfirmProvider>
     </AppDataProvider>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar, CalendarIcon, CheckIcon, ClockIcon, PlusIcon, ThermometerIcon, TrashIcon } from "@/components/Art";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { api, ApiError } from "@/lib/api";
 import { parseTemperatureInput } from "@/lib/format";
@@ -16,6 +17,7 @@ const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 /** Registro do diário: novo (com a criança sugerida) ou, com `entry`, edição de um existente. */
 export function HealthEntryForm({ entry, initialChildId }: { entry?: HealthEntry; initialChildId?: number }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const { state, now } = useReadyApp();
   const kids = state.children;
   const editing = entry !== undefined;
@@ -75,7 +77,7 @@ export function HealthEntryForm({ entry, initialChildId }: { entry?: HealthEntry
   }
 
   async function onDelete() {
-    if (!entry || !window.confirm("Excluir este registro do diário?")) return;
+    if (!entry || !(await confirm({ title: "Excluir este registro do diário?", confirmLabel: "Excluir", danger: true }))) return;
     setSaving(true);
     try {
       await api("DELETE", `/api/diary/${entry.id}`);

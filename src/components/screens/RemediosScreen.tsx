@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { Avatar, BottleIcon, CalendarIcon, EditIcon, Mascot, PlusIcon, TrashIcon } from "@/components/Art";
 import { whenText } from "@/components/AsNeeded";
 import { ChildFilter } from "@/components/ChildFilter";
@@ -23,6 +24,7 @@ function listTimes(med: Medication): string {
 
 export function RemediosScreen() {
   const { state, now, actions } = useReadyApp();
+  const confirm = useConfirm();
   const [filter, setFilter] = useState<number | null>(null);
 
   const groups = useMemo(
@@ -39,9 +41,13 @@ export function RemediosScreen() {
   );
 
   async function onRemove(id: number, name: string) {
-    if (window.confirm(`Remover ${name} da lista? As próximas doses são canceladas; as que já passaram ficam no histórico.`)) {
-      await actions.deleteMedication(id);
-    }
+    const ok = await confirm({
+      title: `Remover ${name} da lista?`,
+      message: "As próximas doses são canceladas e os avisos param. As doses que já passaram ficam no histórico.",
+      confirmLabel: "Remover",
+      danger: true,
+    });
+    if (ok) await actions.deleteMedication(id);
   }
 
   const empty = state.medications.length === 0 && state.asNeeded.length === 0;

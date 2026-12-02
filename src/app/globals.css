@@ -378,3 +378,24 @@ body {
     margin: 8mm 0;
   }
 }
+
+/* Janela de confirmação (<dialog> nativo aberto com showModal; ver src/components/Confirm.tsx). */
+.confirm-dialog {
+  width: min(100% - 2.5rem, 24rem);
+  margin: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 1.5rem;
+  background: var(--c-surface);
+  color: var(--c-ink);
+  padding: 1.25rem;
+  box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.45);
+}
+/* Rolar dentro da janela ou sobre o fundo não rola a página por trás. */
+.confirm-dialog:modal {
+  overscroll-behavior: contain;
+}
+.confirm-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(15 29 31 / 0.45);
+}

@@ -7,6 +7,7 @@ import { FamilyAccess, FamilyData } from "@/components/FamilyAccess";
 import { PhotoCropper } from "@/components/PhotoCropper";
 import { ApiError } from "@/lib/api";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { PushSettings } from "@/components/PushSettings";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ThemeSetting } from "@/components/ThemeSetting";
@@ -16,6 +17,7 @@ type InstallEvent = Event & { prompt: () => Promise<void> };
 
 export function PerfilScreen() {
   const { state, now, actions } = useReadyApp();
+  const confirm = useConfirm();
   const kids = state.children;
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
 
@@ -95,8 +97,14 @@ export function PerfilScreen() {
             <ChildBirthFields child={k} now={now} />
             {(kids?.length ?? 0) > 1 && (
               <button
-                onClick={() => {
-                  if (window.confirm(`Remover ${k.name}? Os remédios, o histórico de doses e o diário dele(a) serão apagados de vez.`)) actions.deleteChild(k.id);
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Remover ${k.name}?`,
+                    message: "Os remédios, o histórico de doses, o diário, as medições e os marcos dele(a) serão apagados de vez.",
+                    confirmLabel: "Remover",
+                    danger: true,
+                  });
+                  if (ok) actions.deleteChild(k.id);
                 }}
                 className="self-start text-sm font-semibold text-ink-soft underline"
               >
@@ -155,6 +163,7 @@ export function PerfilScreen() {
 /** Foto da criança: tocar no avatar escolhe uma foto, que passa pelo ajuste de enquadramento antes de ser enviada. */
 function ChildPhoto({ child }: { child: Child }) {
   const { actions } = useReadyApp();
+  const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +189,7 @@ function ChildPhoto({ child }: { child: Child }) {
           type="button"
           disabled={busy}
           onClick={async () => {
-            if (!window.confirm(`Remover a foto de ${child.name}?`)) return;
+            if (!(await confirm({ title: `Remover a foto de ${child.name}?`, confirmLabel: "Remover", danger: true }))) return;
             setBusy(true);
             setError(null);
             try {

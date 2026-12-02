@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar, CheckIcon, TrashIcon } from "@/components/Art";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { parseCivilDate, toIso, todayCivil } from "@/lib/age";
 import { api, ApiError } from "@/lib/api";
@@ -26,6 +27,7 @@ const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Jul
 /** Marco do desenvolvimento: novo (com a criança sugerida) ou, com `milestone`, edição. */
 export function MilestoneForm({ milestone, initialChildId }: { milestone?: Milestone; initialChildId?: number }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const { state, now } = useReadyApp();
   const kids = state.children;
   const editing = milestone !== undefined;
@@ -70,7 +72,7 @@ export function MilestoneForm({ milestone, initialChildId }: { milestone?: Miles
   }
 
   async function onDelete() {
-    if (!milestone || !window.confirm("Excluir este marco?")) return;
+    if (!milestone || !(await confirm({ title: "Excluir este marco?", confirmLabel: "Excluir", danger: true }))) return;
     setSaving(true);
     try {
       await api("DELETE", `/api/milestones/${milestone.id}`);

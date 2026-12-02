@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { Avatar, BottleIcon, CalendarIcon, CheckIcon, ClockIcon, InfoIcon, NoteIcon, ThermometerIcon, TrashIcon } from "@/components/Art";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { usePolled } from "@/hooks/usePolled";
 import { api, ApiError } from "@/lib/api";
@@ -174,6 +175,7 @@ export function RegisterAsNeededDose({ medication }: { medication: AsNeededMedic
   const router = useRouter();
   const { state, now, actions } = useReadyApp();
   const child = state.children.find((k) => k.id === medication.childId);
+  const confirm = useConfirm();
   const start = new Date(now);
   const [date, setDate] = useState(toDateInput(start));
   const [time, setTime] = useState(toTimeInput(start));
@@ -213,7 +215,13 @@ export function RegisterAsNeededDose({ medication }: { medication: AsNeededMedic
   }
 
   async function onDelete(dose: AsNeededDose) {
-    if (!window.confirm(`Apagar a dose de ${whenText(dose.givenAt, now)}? Use só para um registro feito por engano.`)) return;
+    const ok = await confirm({
+      title: `Apagar a dose de ${whenText(dose.givenAt, now).toLowerCase()}?`,
+      message: "Use só para um registro feito por engano.",
+      confirmLabel: "Apagar",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await actions.deleteAsNeededDose(dose.id);
       await reload();

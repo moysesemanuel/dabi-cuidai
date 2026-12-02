@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { Logo, Mascot } from "./Art";
 import { useApp } from "./AppData";
+import { useConfirm } from "./Confirm";
 
 /**
  * Caixa de aceite: termos, política e, em destaque, a autorização do responsável para os dados de saúde
@@ -37,6 +38,7 @@ export function ConsentCheckbox({ checked, onChange }: { checked: boolean; onCha
 /** Para quem já estava conectado quando os termos (ou uma versão nova deles) passaram a valer. */
 export function ConsentGate() {
   const { actions } = useApp();
+  const confirm = useConfirm();
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,8 +77,14 @@ export function ConsentGate() {
         {busy ? "Salvando..." : "Continuar"}
       </button>
       <button
-        onClick={() => {
-          if (window.confirm("Sair da família neste celular? Os dados continuam salvos para os outros celulares.")) {
+        onClick={async () => {
+          if (
+            await confirm({
+              title: "Sair da família neste celular?",
+              message: "Os dados continuam salvos para os outros celulares.",
+              confirmLabel: "Sair",
+            })
+          ) {
             actions.leaveFamily();
           }
         }}

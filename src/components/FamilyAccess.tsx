@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BellIcon, ChevronIcon } from "@/components/Art";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { api, ApiError } from "@/lib/api";
 
 interface DeviceInfo {
@@ -31,6 +32,7 @@ function seen(ms: number | undefined, now: number): string {
 /** Código da família, celulares conectados e sair: quem tem acesso aos dados. */
 export function FamilyAccess() {
   const { state, now, actions } = useReadyApp();
+  const confirm = useConfirm();
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +70,13 @@ export function FamilyAccess() {
 
   async function disconnect(d: DeviceInfo) {
     const who = d.name ? `o celular de ${d.name}` : `este aparelho (${d.kind ?? "sem identificação"})`;
-    if (!window.confirm(`Desconectar ${who}? Ele perde o acesso na hora e para de receber os avisos.`)) return;
+    const ok = await confirm({
+      title: `Desconectar ${who}?`,
+      message: "Ele perde o acesso na hora e para de receber os avisos.",
+      confirmLabel: "Desconectar",
+      danger: true,
+    });
+    if (!ok) return;
     setError(null);
     try {
       await api("DELETE", `/api/family/devices/${d.id}`);
@@ -186,8 +194,14 @@ export function FamilyAccess() {
         )}
 
         <button
-          onClick={() => {
-            if (window.confirm("Sair da família neste celular? Os dados continuam salvos para os outros celulares.")) {
+          onClick={async () => {
+            if (
+              await confirm({
+                title: "Sair da família neste celular?",
+                message: "Os dados continuam salvos para os outros celulares.",
+                confirmLabel: "Sair",
+              })
+            ) {
               actions.leaveFamily();
             }
           }}

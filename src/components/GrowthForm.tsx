@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar, CalendarIcon, CheckIcon, TrashIcon } from "@/components/Art";
 import { useReadyApp } from "@/components/AppData";
+import { useConfirm } from "@/components/Confirm";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { toIso, todayCivil } from "@/lib/age";
 import { api, ApiError } from "@/lib/api";
@@ -12,6 +13,7 @@ import { cmInput, kgInput, parseCm, parseKg, type GrowthInput, type GrowthMeasur
 /** Medição de crescimento: nova (com a criança sugerida) ou, com `measurement`, edição. */
 export function GrowthForm({ measurement, initialChildId }: { measurement?: GrowthMeasurement; initialChildId?: number }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const { state, now } = useReadyApp();
   const kids = state.children;
   const editing = measurement !== undefined;
@@ -51,7 +53,7 @@ export function GrowthForm({ measurement, initialChildId }: { measurement?: Grow
   }
 
   async function onDelete() {
-    if (!measurement || !window.confirm("Excluir esta medição?")) return;
+    if (!measurement || !(await confirm({ title: "Excluir esta medição?", confirmLabel: "Excluir", danger: true }))) return;
     setSaving(true);
     try {
       await api("DELETE", `/api/growth/${measurement.id}`);
