@@ -49,6 +49,16 @@ export function generateDoseTimes(
   return Array.from({ length: total }, (_, k) => firstDoseAt + k * step);
 }
 
+/** Instante (epoch ms) da última dose do tratamento. */
+export function lastDoseAt(firstDoseAt: number, intervalMinutes: number, days: number): number {
+  return firstDoseAt + (totalDoses(intervalMinutes, days) - 1) * intervalMinutes * 60_000;
+}
+
+/** O tratamento já terminou: a última dose agendada ficou no passado. */
+export function treatmentEnded(med: { firstDoseAt: number; intervalMinutes: number; days: number }, now: number): boolean {
+  return lastDoseAt(med.firstDoseAt, med.intervalMinutes, med.days) < now;
+}
+
 /** Hora de dormir: das 20h às 6h. */
 export function isNightMinute(minuteOfDay: number): boolean {
   return minuteOfDay >= SLEEP_START_MINUTE || minuteOfDay < SLEEP_END_MINUTE;

@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   applicationName: "Cuidaí Kids",
   appleWebApp: { capable: true, title: "Cuidaí Kids", statusBarStyle: "black-translucent" },
   icons: {
-    icon: "/icons/icon-192.png",
-    apple: "/icons/apple-touch-icon.png",
+    icon: "/icons/icon-192.png?v=2",
+    apple: "/icons/apple-touch-icon.png?v=2",
   },
 };
 

@@ -346,12 +346,19 @@ export async function updateMedication(session: Session, id: number, input: NewM
       where id = ${id} and family_id = ${session.familyId} and deleted_at is null and kind = 'scheduled' returning id`;
     if (!updated.length) throw new HttpError(404, "Remédio não encontrado.");
     await tx`delete from doses where medication_id = ${id} and status = 'pending' and scheduled_at >= ${from}`;
+    const schedule = generateDoseTimes(input.firstDoseAt, input.intervalMinutes, input.days);
+    // Data de início ou intervalo corrigidos: doses pendentes de antes de `from` que não existem no horário novo
+    // eram do cadastro errado e não podem ficar como "atrasadas" nem como "não dadas" no histórico.
+    const valid = new Set(schedule);
+    const stale = (
+      await tx<{ id: number; scheduled_at: number }[]>`
+        select id, scheduled_at from doses where medication_id = ${id} and status = 'pending' and scheduled_at < ${from}`
+    ).filter((d) => !valid.has(Number(d.scheduled_at)));
+    if (stale.length) await tx`delete from doses where id in ${tx(stale.map((d) => d.id))}`;
     const kept = new Set(
-      (await tx<{ scheduled_at: number }[]>`select scheduled_at from doses where medication_id = ${id}`).map((d) => d.scheduled_at),
+      (await tx<{ scheduled_at: number }[]>`select scheduled_at from doses where medication_id = ${id}`).map((d) => Number(d.scheduled_at)),
     );
-    const times = generateDoseTimes(input.firstDoseAt, input.intervalMinutes, input.days).filter(
-      (t) => t >= from && !kept.has(t),
-    );
+    const times = schedule.filter((t) => t >= from && !kept.has(t));
     if (times.length) {
       await tx`insert into doses ${tx(doseRows(session.familyId, id, input, times), ...DOSE_COLUMNS)}`;
     }

@@ -2,7 +2,8 @@
    1) Avisos (push): mostra a notificação da dose e deixa marcar "Já dei" direto nela.
    2) Offline: páginas rede primeiro, arquivos estáticos cache primeiro. Nunca guarda /api/.
    Em localhost não guarda nada em cache (evita servir arquivos velhos durante o desenvolvimento). */
-const CACHE = "cuidai-kids-v1";
+// Mude a versão quando os ícones ou outros arquivos fixos mudarem: o cache antigo é apagado ao ativar.
+const CACHE = "cuidai-kids-v2";
 const IS_DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 
 self.addEventListener("install", (event) => {
@@ -71,8 +72,8 @@ self.addEventListener("push", (event) => {
       renotify: true,
       // Fica na tela até alguém mexer, para não passar batido.
       requireInteraction: true,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "/icons/icon-192.png?v=2",
+      badge: "/icons/icon-192.png?v=2",
       vibrate: [200, 100, 200, 100, 200],
       data: { url: data.url || "/", doseId: data.doseId },
       actions: data.doseId ? [{ action: "given", title: "Já dei" }] : [],

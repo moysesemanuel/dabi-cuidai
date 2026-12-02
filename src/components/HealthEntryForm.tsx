@@ -126,13 +126,13 @@ export function HealthEntryForm({ entry, initialChildId }: { entry?: HealthEntry
 
         <fieldset>
           <legend className="label">Quando aconteceu?</legend>
-          <div className="grid grid-cols-[1fr_auto] gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-[minmax(0,1fr)_auto]">
             <div className="field-wrap">
               <CalendarIcon />
               <label htmlFor="data" className="sr-only">Data</label>
               <input id="data" type="date" className="field" value={date} max={toDateInput(new Date(now))} onChange={(e) => setDate(e.target.value)} />
             </div>
-            <div className="field-wrap w-36">
+            <div className="field-wrap min-[400px]:w-36">
               <ClockIcon />
               <label htmlFor="hora" className="sr-only">Hora</label>
               <input id="hora" type="time" className="field" value={time} onChange={(e) => setTime(e.target.value)} />

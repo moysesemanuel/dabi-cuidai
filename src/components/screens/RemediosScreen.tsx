@@ -9,7 +9,7 @@ import { whenText } from "@/components/AsNeeded";
 import { ChildFilter } from "@/components/ChildFilter";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { fmtDate } from "@/lib/format";
-import { formatClock, previewDay, repeatsDaily } from "@/lib/schedule";
+import { formatClock, lastDoseAt, previewDay, repeatsDaily, treatmentEnded } from "@/lib/schedule";
 import type { Medication } from "@/lib/types";
 
 /** "10:00", "10:00 e 22:00" ou "06:00, 14:00 e 22:00". */
@@ -27,17 +27,28 @@ export function RemediosScreen() {
   const confirm = useConfirm();
   const [filter, setFilter] = useState<number | null>(null);
 
+  // Tratamentos que já terminaram saem da lista principal e vão para "Já terminaram", no fim.
+  const visibleKids = useMemo(() => state.children.filter((k) => filter === null || k.id === filter), [state, filter]);
+  const ended = useMemo(
+    () =>
+      state.medications
+        .filter((m) => treatmentEnded(m, now) && visibleKids.some((k) => k.id === m.childId))
+        .sort((a, b) => lastDoseAt(b.firstDoseAt, b.intervalMinutes, b.days) - lastDoseAt(a.firstDoseAt, a.intervalMinutes, a.days)),
+    [state, visibleKids, now],
+  );
+
   const groups = useMemo(
     () =>
-      state.children
-        .filter((k) => filter === null || k.id === filter)
+      visibleKids
         .map((child) => ({
           child,
-          meds: state.medications.filter((m) => m.childId === child.id).sort((a, b) => b.createdAt - a.createdAt),
+          meds: state.medications
+            .filter((m) => m.childId === child.id && !treatmentEnded(m, now))
+            .sort((a, b) => b.createdAt - a.createdAt),
           prn: state.asNeeded.filter((m) => m.childId === child.id).sort((a, b) => b.createdAt - a.createdAt),
         }))
         .filter((g) => g.meds.length > 0 || g.prn.length > 0),
-    [state, filter],
+    [state, visibleKids, now],
   );
 
   async function onRemove(id: number, name: string) {
@@ -75,7 +86,7 @@ export function RemediosScreen() {
               </div>
               <div className="flex flex-col px-4">
                 {meds.map((med, i) => {
-                  const end = med.firstDoseAt + (med.days - 1) * 86_400_000;
+                  const end = lastDoseAt(med.firstDoseAt, med.intervalMinutes, med.days);
                   return (
                     <Fragment key={med.id}>
                       {i > 0 && <hr className="border-dashed border-line" />}
@@ -165,6 +176,45 @@ export function RemediosScreen() {
             </li>
           ))}
         </ul>
+
+        {groups.length === 0 && !empty && ended.length > 0 && (
+          <p className="card p-4 text-center text-ink-soft">Nenhum remédio em uso agora.</p>
+        )}
+
+        {ended.length > 0 && (
+          <details className="card group overflow-hidden">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-lg font-extrabold [&::-webkit-details-marker]:hidden">
+              <span className="flex-1">Já terminaram ({ended.length})</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="text-ink-soft transition-transform group-open:rotate-180" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </summary>
+            <ul className="flex flex-col px-4 pb-2">
+              {ended.map((med) => {
+                const child = state.children.find((k) => k.id === med.childId);
+                const end = lastDoseAt(med.firstDoseAt, med.intervalMinutes, med.days);
+                return (
+                  <li key={med.id} className="flex items-center gap-3 border-t border-dashed border-line py-3">
+                    {child && <Avatar fill={child.fill} photo={child.photoUrl} size={36} />}
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-extrabold leading-tight">{med.name}</p>
+                      <p className="text-sm text-ink-soft">
+                        {child ? `${child.name} · ` : ""}
+                        {fmtDate(med.firstDoseAt)} a {fmtDate(end)}
+                      </p>
+                    </div>
+                    <Link href={`/remedios/${med.id}`} aria-label={`Editar ${med.name}`} className="btn btn-outline size-10 shrink-0 p-0">
+                      <EditIcon />
+                    </Link>
+                    <button onClick={() => onRemove(med.id, med.name)} aria-label={`Remover ${med.name}`} className="btn btn-danger size-10 shrink-0 p-0">
+                      <TrashIcon />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        )}
 
         <Link
           href="/novo"

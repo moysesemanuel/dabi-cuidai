@@ -1,5 +1,7 @@
 // Gera os ícones PNG do PWA a partir da marca (assets/mark.svg: rosto da ursa do Cuidaí Kids).
 // Uso: npm run icons
+// Depois de gerar ícones novos, aumente o ?v= dos endereços (manifest.ts, layout.tsx e sw.js) e o CACHE do sw.js:
+// os celulares guardam o ícone pelo endereço e não buscam de novo um arquivo com o mesmo nome.
 import sharp from "sharp";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 

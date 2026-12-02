@@ -47,11 +47,11 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className="flex h-full flex-1 items-center justify-center"
+        className="flex h-full min-w-0 flex-1 items-center justify-center"
       >
         <span
           className={
-            "flex h-[3.6rem] w-[5.5rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold " +
+            "flex h-[3.6rem] w-full max-w-[5.5rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-bold " +
             (active ? "bg-brand text-[#ffffff]" : "text-ink")
           }
         >

@@ -25,23 +25,33 @@ import {
   clampDays,
   formatClock,
   formatInterval,
+  lastDoseAt,
   parseClock,
   previewDay,
   repeatsDaily,
   toIntervalMinutes,
   totalDoses,
+  treatmentEnded,
   type OtherDose,
 } from "@/lib/schedule";
 
 /** Intervalos e durações mais comuns nas receitas; outros valores são digitados à mão. */
 const INTERVAL_PRESETS = [4, 6, 8, 12, 24];
 const DAY_PRESETS = [1, 3, 5, 7, 10, 14];
+const DAY_MS = 86_400_000;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Data local "AAAA-MM-DD" para o <input type="date">. */
+const toDateInput = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 /** Formulário de remédio: cria um novo ou, com `medication`, edita um já cadastrado. */
 export function MedicationForm({ medication, top }: { medication?: Medication; top?: React.ReactNode }) {
   const router = useRouter();
   const editing = medication !== undefined;
-  const { state, actions } = useReadyApp();
+  const { state, now, actions } = useReadyApp();
   const kids = state.children;
   const meds = state.medications;
 
@@ -51,6 +61,8 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
   const [doseText, setDoseText] = useState(medication?.doseText ?? "");
   const [time, setTime] = useState(first ? formatClock(first.getHours() * 60 + first.getMinutes()) : "08:00");
   const [startTomorrow, setStartTomorrow] = useState(false);
+  // Ao editar, a data de início pode ser corrigida (cadastro feito com o dia errado).
+  const [startDate, setStartDate] = useState(medication ? toDateInput(medication.firstDoseAt) : "");
   const [ih, setIh] = useState(medication ? String(Math.floor(medication.intervalMinutes / 60)) : "8");
   const [im, setIm] = useState(medication ? String(medication.intervalMinutes % 60) : "0");
   const [days, setDays] = useState(String(medication?.days ?? 7));
@@ -65,14 +77,14 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
   const daysN = clampDays(Number(days));
   const startMinute = parseClock(time) ?? 8 * 60;
 
-  // Horários dos remédios já cadastrados, para avisar quando um novo cair junto.
+  // Horários dos remédios ainda em uso, para avisar quando um novo cair junto (os que já terminaram não contam).
   const others: OtherDose[] = useMemo(() => {
-    return meds.filter((m) => m.id !== medication?.id).flatMap((m) => {
+    return meds.filter((m) => m.id !== medication?.id && !treatmentEnded(m, now)).flatMap((m) => {
       const d = new Date(m.firstDoseAt);
       const minute = d.getHours() * 60 + d.getMinutes();
       return previewDay(minute, m.intervalMinutes).map((p) => ({ minuteOfDay: p.minuteOfDay, name: m.name }));
     });
-  }, [meds, medication?.id]);
+  }, [meds, medication?.id, now]);
 
   const preview = useMemo(
     () => previewDay(startMinute, intervalMinutes, others),
@@ -81,6 +93,15 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
   const nightCount = preview.filter((d) => d.night).length;
   const total = totalDoses(intervalMinutes, daysN);
   const perDay = 1440 / intervalMinutes;
+  // Primeiro e último dia do tratamento, para conferir as datas antes de salvar.
+  const startMs = (() => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+    const d = editing && m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(now);
+    d.setHours(Math.floor(startMinute / 60), startMinute % 60, 0, 0);
+    if (!editing && startTomorrow) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  })();
+  const endMs = lastDoseAt(startMs, intervalMinutes, daysN);
 
   async function onSave() {
     setError(null);
@@ -90,10 +111,16 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
     const parsed = parseClock(time);
     if (parsed === null) return setError("Escolha o horário da primeira dose.");
 
-    // Ao editar, a data de início continua a mesma; só o horário muda.
-    const firstDose = new Date(medication ? medication.firstDoseAt : Date.now());
-    firstDose.setHours(Math.floor(parsed / 60), parsed % 60, 0, 0);
-    if (!editing && startTomorrow) firstDose.setDate(firstDose.getDate() + 1);
+    let firstDose: Date;
+    if (editing) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+      if (!m) return setError("Escolha a data de início do tratamento.");
+      firstDose = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Math.floor(parsed / 60), parsed % 60);
+    } else {
+      firstDose = new Date(now);
+      firstDose.setHours(Math.floor(parsed / 60), parsed % 60, 0, 0);
+      if (startTomorrow) firstDose.setDate(firstDose.getDate() + 1);
+    }
 
     const input = {
       childId: selectedChild,
@@ -123,7 +150,7 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
       <ScreenHeader title={editing ? "Editar remédio" : "Novo remédio"} back={editing ? "/remedios" : "/"} />
       {top}
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
         <div className="flex flex-col gap-5">
           <fieldset>
             <legend className="label">
@@ -194,18 +221,47 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
             )}
           </div>
 
+          {editing ? (
+            <fieldset>
+              <legend className="label">
+                Primeira dose do tratamento <span className="req">*</span>
+              </legend>
+              <div className="grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-[minmax(0,1fr)_8.5rem]">
+                <div className="field-wrap">
+                  <CalendarIcon />
+                  <label htmlFor="inicio-dia" className="sr-only">Dia</label>
+                  <input
+                    id="inicio-dia"
+                    type="date"
+                    className="field"
+                    value={startDate}
+                    min={toDateInput(now - MAX_DAYS * DAY_MS)}
+                    max={toDateInput(now + MAX_DAYS * DAY_MS)}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </div>
+                <div className="field-wrap">
+                  <ClockIcon />
+                  <label htmlFor="inicio" className="sr-only">Horário</label>
+                  <input id="inicio" type="time" className="field" value={time} onChange={(e) => setTime(e.target.value)} />
+                </div>
+              </div>
+              <p className="mt-1.5 text-sm text-ink-soft">
+                Corrija o dia se o remédio foi cadastrado com a data errada. As doses de hoje em diante são refeitas; as já
+                dadas continuam no histórico.
+              </p>
+            </fieldset>
+          ) : (
           <div>
             <label htmlFor="inicio" className="label">
               Horário da primeira dose <span className="req">*</span>
             </label>
-            <div className="flex items-center gap-2.5">
-              <div className="field-wrap flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="field-wrap min-w-[9rem] flex-1">
                 <ClockIcon />
                 <input id="inicio" type="time" className="field" value={time} onChange={(e) => setTime(e.target.value)} />
               </div>
-              {medication ? (
-                <p className="text-sm font-semibold text-ink-soft">Começou em {fmtDate(medication.firstDoseAt)}</p>
-              ) : (
+              {(
                 <div className="flex gap-1 rounded-2xl bg-track p-1" role="group" aria-label="Dia da primeira dose">
                   {[false, true].map((tomorrow) => (
                     <button
@@ -225,8 +281,9 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
               )}
             </div>
           </div>
+          )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="intervalo" className="label whitespace-nowrap text-[13px]">
                 Intervalo entre doses <span className="req">*</span>
@@ -347,6 +404,11 @@ export function MedicationForm({ medication, top }: { medication?: Medication; t
             )}
             <p className="mt-2 border-t border-dashed border-line pt-2.5 text-[17px] font-extrabold">
               {daysN} {daysN === 1 ? "dia" : "dias"} · {total} {total === 1 ? "dose" : "doses"} no total
+            </p>
+            <p className="text-[15px] text-ink-soft">
+              {total === 1
+                ? `Dose única em ${fmtDate(startMs)}`
+                : `De ${fmtDate(startMs)} a ${fmtDate(endMs)} (última dose às ${formatClock(new Date(endMs).getHours() * 60 + new Date(endMs).getMinutes())})`}
             </p>
           </section>
 

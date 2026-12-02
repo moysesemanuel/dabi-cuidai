@@ -6,11 +6,13 @@ import {
   formatInterval,
   generateDoseTimes,
   isNightMinute,
+  lastDoseAt,
   parseClock,
   previewDay,
   repeatsDaily,
   toIntervalMinutes,
   totalDoses,
+  treatmentEnded,
 } from "./schedule";
 
 describe("toIntervalMinutes", () => {
@@ -112,5 +114,21 @@ describe("auxiliares", () => {
     expect(formatInterval(480)).toBe("8 h");
     expect(formatInterval(450)).toBe("7 h 30 min");
     expect(formatInterval(45)).toBe("45 min");
+  });
+});
+
+describe("fim do tratamento", () => {
+  const first = Date.UTC(2026, 9, 22, 11, 0);
+  const H = 3_600_000;
+  it("última dose = primeira + (total - 1) intervalos", () => {
+    // 8 h por 7 dias: 21 doses, a última 160 h depois da primeira
+    expect(lastDoseAt(first, 480, 7)).toBe(first + 160 * H);
+    expect(lastDoseAt(first, 1440, 1)).toBe(first);
+  });
+  it("terminou só depois da última dose", () => {
+    const med = { firstDoseAt: first, intervalMinutes: 480, days: 7 };
+    expect(treatmentEnded(med, first + 160 * H)).toBe(false);
+    expect(treatmentEnded(med, first + 160 * H + 1)).toBe(true);
+    expect(treatmentEnded(med, first - 24 * H)).toBe(false);
   });
 });

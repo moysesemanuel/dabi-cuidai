@@ -166,6 +166,26 @@ describe.skipIf(!hasDb)("repositório (Postgres local)", () => {
     expect(today).toMatchObject({ childId: childB, medName: "Novo nome" });
   });
 
+  it("corrigir a data de início apaga as pendentes do cadastro errado e mantém as já dadas", async () => {
+    const dayStart = Date.now() - 2 * HOUR;
+    const at = (h: number) => dayStart + h * HOUR;
+    // Cadastrado começando 2 dias atrás às 0h; na verdade começou ontem às 4h (8 h em 8 h).
+    const medId = await repo.createMedication(fam, { ...startedAgo(Date.now()), firstDoseAt: at(-48), intervalMinutes: 8 * 60, days: 3 });
+    const wrong = await sql<{ id: number; scheduled_at: number }[]>`select id, scheduled_at from doses where medication_id = ${medId} order by scheduled_at`;
+    const given = wrong.find((d) => d.scheduled_at === at(-16))!;
+    await repo.setDoseGiven(fam, given.id, true);
+
+    await repo.updateMedication(fam, medId, { ...startedAgo(Date.now()), firstDoseAt: at(-20), intervalMinutes: 8 * 60, days: 3 }, dayStart);
+
+    const rows = await sql<{ scheduled_at: number; status: string }[]>`
+      select scheduled_at, status from doses where medication_id = ${medId} order by scheduled_at`;
+    const hours = rows.map((r) => [(r.scheduled_at - dayStart) / HOUR, r.status]);
+    // Antes de hoje: as pendentes do horário errado somem; a dose dada fica no histórico.
+    expect(hours.filter(([h]) => (h as number) < 0)).toEqual([[-16, "given"]]);
+    // De hoje em diante: o horário novo (9 doses de 8 h em 8 h a partir de -20 h; as de antes de hoje não são criadas).
+    expect(hours.filter(([h]) => (h as number) >= 0).map(([h]) => h)).toEqual([4, 12, 20, 28, 36, 44]);
+  });
+
   it("remover o remédio guarda as doses passadas e apaga só as que ainda viriam", async () => {
     const now = Date.now();
     const medId = await repo.createMedication(fam, startedAgo(now));

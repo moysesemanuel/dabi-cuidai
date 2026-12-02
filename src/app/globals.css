@@ -115,7 +115,14 @@ html {
   background: var(--c-paper);
 }
 
+/* Por padrão o <fieldset> não encolhe abaixo do conteúdo e empurra a tela para os lados em celulares estreitos. */
+fieldset {
+  min-width: 0;
+}
+
 body {
+  /* Rede de segurança: nada mais largo que a tela vira rolagem lateral no celular (clip não quebra o sticky). */
+  overflow-x: clip;
   background: var(--c-paper);
   color: var(--c-ink);
   font-family: var(--font-sans);
@@ -265,6 +272,7 @@ body {
 
   .field {
     width: 100%;
+    min-width: 0;
     height: 3.25rem;
     border: 1.5px solid var(--c-line);
     border-radius: 0.9rem;
@@ -286,6 +294,19 @@ body {
   /* Campo com ícone à esquerda: o ícone fica dentro da caixa, como no cadastro do mockup. */
   .field-wrap {
     position: relative;
+    min-width: 0;
+  }
+  /* Data e hora: no iPhone o campo nativo tem largura mínima própria e passa da tela; sem a aparência nativa ele
+     obedece à largura da caixa. */
+  input.field[type="date"],
+  input.field[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    line-height: 3.25rem;
+  }
+  input.field::-webkit-date-and-time-value {
+    text-align: left;
   }
   .field-wrap > svg {
     position: absolute;
