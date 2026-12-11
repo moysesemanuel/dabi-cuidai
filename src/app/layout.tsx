@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@vercel/analytics/next";
+import { SiteAnalytics } from "@/components/site-analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body suppressHydrationWarning>
         {children}
         {/* Contagem de visitas e páginas (Vercel Web Analytics, sem cookies), lida pelo Dabi Hub. */}
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );
